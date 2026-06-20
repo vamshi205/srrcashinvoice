@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>⚡ Cash Invoice Maker & Price Recommendation Engine</title>
+    <!-- Premium Google Fonts: Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- HTML Login Overlay -->
+    <div id="auth-gate-overlay">
+        <div id="auth-gate-card">
+            <span style="font-size: 40px; display: block; margin-bottom: 8px;">🔒</span>
+            <h2>Authentication Required</h2>
+            <p>Please enter credentials to unlock BillMaker Pro.</p>
+            
+            <div class="auth-input-group">
+                <label for="auth-username">Username (ID)</label>
+                <input type="text" id="auth-username" placeholder="Enter username..." autocomplete="off">
+            </div>
+            
+            <div class="auth-input-group">
+                <label for="auth-password">Password</label>
+                <input type="password" id="auth-password" placeholder="Enter password..." autocomplete="off">
+            </div>
+            
+            <button type="button" class="btn btn-primary" id="auth-login-btn" style="width: 100%; justify-content: center; padding: 12px; margin-top: 10px;">Unlock Application</button>
+            <p id="auth-error-msg" style="color: var(--danger); font-size: 11px; margin-top: 5px; display: none; font-weight: 600;">Invalid username or password.</p>
+        </div>
+    </div>
+
+    <!-- Overlay backdrop for settings drawer -->
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+    <div class="app-container">
+        <!-- Sidebar Settings & File Uploads (Collapsible Drawer) -->
+        <aside class="sidebar collapsed" id="sidebar">
+            <div class="brand">
+                <div class="logo-icon">🧾</div>
+                <div class="brand-text">
+                    <h1>BillMaker Pro</h1>
+                    <span>Invoice & Directory</span>
+                </div>
+                <button type="button" id="close-sidebar-btn" class="close-sidebar-btn" title="Close Settings">×</button>
+            </div>
+
+            <!-- Dashboard Preferences -->
+            <section class="side-panel card">
+                <h2>Preferences & Templates</h2>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Theme</label>
+                        <button type="button" id="theme-toggle" class="btn btn-secondary btn-xs" style="width:100%; justify-content:center; padding: 8px;">🌙 Theme</button>
+                    </div>
+                    <div class="form-group">
+                        <label for="template-theme">Invoice Template</label>
+                        <select id="template-theme" class="theme-select" style="width: 100%; padding: 6px;">
+                            <option value="classic">Classic Corporate</option>
+                            <option value="minimal">Minimalist Grid</option>
+                            <option value="teal">Modern Teal</option>
+                            <option value="midnight">Midnight Dark</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Google Drive Cloud Sync -->
+            <section class="side-panel card">
+                <div class="panel-header">
+                    <h2>Google Drive Cloud Sync</h2>
+                    <span class="status-badge" id="gdrive-status-badge">Offline</span>
+                </div>
+                <p class="panel-desc">Securely sync invoices, customers, and price list catalog across devices using your Google Drive.</p>
+                
+                <div class="gdrive-status-card" id="gdrive-status-card" style="display: none; align-items: center; justify-content: space-between; margin-bottom: 5px;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span class="gdrive-status-dot" id="gdrive-status-dot"></span>
+                        <span id="gdrive-status-text">Not Connected</span>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="gdrive-client-id">Google Client ID</label>
+                    <input type="password" id="gdrive-client-id" placeholder="OAuth Client ID..." autocomplete="off">
+                </div>
+
+                <div class="form-group">
+                    <label for="gdrive-folder-id">Drive Folder ID</label>
+                    <input type="text" id="gdrive-folder-id" placeholder="Folder ID..." autocomplete="off">
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                    <button type="button" class="btn btn-primary" id="gdrive-login-btn" style="width: 100%; justify-content: center;">🔑 Sign In with Google</button>
+                    <button type="button" class="btn btn-secondary" id="gdrive-sync-btn" style="width: 100%; justify-content: center; display: none;">🔄 Sync Data Now</button>
+                    <button type="button" class="btn btn-secondary" id="gdrive-logout-btn" style="width: 100%; justify-content: center; display: none; background: rgba(239, 68, 68, 0.08); border-color: rgba(239, 68, 68, 0.2); color: var(--danger);">🚪 Sign Out</button>
+                </div>
+                <div id="gdrive-sync-message" style="font-size: 10px; color: var(--text-muted); text-align: center; display: none; margin-top: 4px;"></div>
+            </section>
+
+            <!-- Saved Invoices History -->
+            <section class="side-panel card">
+                <h2>Saved Invoices In Browser</h2>
+                <div class="saved-invoices-list" id="saved-invoices-list">
+                    <p class="empty-msg">No saved invoices found.</p>
+                </div>
+            </section>
+
+
+            <!-- Price List Upload / Catalog Database Section -->
+            <section class="side-panel card">
+                <div class="panel-header">
+                    <h2>1. Load Price List (Catalog)</h2>
+                    <span class="status-badge" id="catalog-count-badge">0 Items</span>
+                </div>
+                <p class="panel-desc">Upload your price list Excel/CSV to enable item suggestions as you type.</p>
+                
+                <label for="price-list-file" class="drop-zone-wrapper">
+                    <div class="drop-zone" id="price-list-dropzone">
+                        <span class="upload-icon">📊</span>
+                        <p class="drop-text">Drag & drop <b>Price List Excel/CSV</b></p>
+                        <span class="browse-btn">or browse files</span>
+                    </div>
+                </label>
+                <input type="file" id="price-list-file" accept=".xlsx, .xls, .csv" style="display: none;">
+                
+                <div id="catalog-status" class="catalog-info" style="display: none;">
+                    <div class="info-row">
+                        <span class="lbl">Source:</span>
+                        <span class="val" id="catalog-filename">-</span>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-xs" id="clear-catalog-btn">Remove Catalog</button>
+                </div>
+            </section>
+
+            <!-- Invoice Item Import (Excel/CSV Parser) -->
+            <section class="side-panel card">
+                <h2>2. Import Invoice Items</h2>
+                <p class="panel-desc">Bulk load items to bill from an invoice excel or csv file.</p>
+                <label for="invoice-items-file" class="drop-zone-wrapper">
+                    <div class="drop-zone" id="invoice-items-dropzone">
+                        <span class="upload-icon">📥</span>
+                        <p class="drop-text">Drag & drop <b>Items Excel/CSV</b></p>
+                        <span class="browse-btn">or browse files</span>
+                    </div>
+                </label>
+                <input type="file" id="invoice-items-file" accept=".xlsx, .xls, .csv" style="display: none;">
+            </section>
+
+
+
+            <!-- Client & Invoice Settings -->
+            <section class="side-panel card">
+                <h2>4. Invoice Metadata</h2>
+                <!-- Customer Quick Selector -->
+                <div class="form-group">
+                    <label for="customer-selector">Quick Select Saved Customer</label>
+                    <select id="customer-selector">
+                        <option value="">-- Select Customer --</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-top: 5px; position: relative;">
+                    <label for="client-name">Client Name</label>
+                    <input type="text" id="client-name" placeholder="Customer or Hospital Name" autocomplete="off">
+                    <div class="recommendation-list" id="sidebar-cust-rec-list"></div>
+                </div>
+                <div class="form-group">
+                    <label for="client-address">Client Address</label>
+                    <textarea id="client-address" rows="2" placeholder="Hospital/Client Address" autocomplete="off"></textarea>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="client-mobile">Client Mobile</label>
+                        <input type="text" id="client-mobile" placeholder="Mobile No." autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <label for="client-email">Client Email</label>
+                        <input type="email" id="client-email" placeholder="Email ID" autocomplete="off">
+                    </div>
+                </div>
+                <div class="form-grid" style="margin-top: 5px;">
+                    <div class="form-group">
+                        <label for="inv-number">Invoice #</label>
+                        <input type="text" id="inv-number" placeholder="SRR-2026-0001" autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <label for="inv-date">Invoice Date</label>
+                        <input type="date" id="inv-date" autocomplete="off">
+                    </div>
+                </div>
+                <div class="form-group" style="margin-top: 5px;">
+                    <label for="dc-number">DC Number</label>
+                    <input type="text" id="dc-number" placeholder="e.g. DC-0001" autocomplete="off">
+                </div>
+            </section>
+        </aside>
+
+        <!-- Main Workspace Area -->
+        <main class="main-content">
+            <!-- Workspace Top Bar -->
+            <header class="workspace-header">
+                <div class="header-left" style="display: flex; align-items: center; gap: 12px;">
+                    <!-- New + Dropdown Button -->
+                    <div class="dropdown-container">
+                        <button type="button" class="btn btn-primary" id="add-menu-btn" title="Add New...">
+                            <span style="font-weight: 800; font-size: 14px; margin-right: 2px;">+</span> Add
+                        </button>
+                        <div class="dropdown-menu" id="add-dropdown-menu">
+                            <button type="button" class="dropdown-item" id="add-customer-menu-opt">👤 Add Customer</button>
+                        </div>
+                    </div>
+
+                    <!-- View Dropdown Button -->
+                    <div class="dropdown-container">
+                        <button type="button" class="btn btn-secondary" id="view-menu-btn" title="View Directory/History">
+                            👁️ View
+                        </button>
+                        <div class="dropdown-menu" id="view-dropdown-menu">
+                            <button type="button" class="dropdown-item" id="view-customers-opt">👤 Saved Customers</button>
+                            <button type="button" class="dropdown-item" id="view-invoices-opt">📄 Saved Invoices</button>
+                            <button type="button" class="dropdown-item" id="view-reports-opt">📊 Used Items Report</button>
+                        </div>
+                    </div>
+
+
+                    <div class="badge">
+                        <span class="badge-dot"></span>
+                        <span id="workspace-status">Ready</span>
+                    </div>
+
+                    <div class="gdrive-sync-badge" id="gdrive-header-sync-badge" style="display: none;">
+                        <span class="gdrive-sync-dot" id="gdrive-header-sync-dot"></span>
+                        <span id="gdrive-header-sync-text">Cloud Sync</span>
+                    </div>
+                </div>
+                
+                <div class="header-right">
+                    <!-- Top Action Buttons -->
+                    <div class="action-buttons">
+                        <button type="button" class="btn btn-secondary" id="clear-all-btn" title="Clear Invoice">🧹 Clear</button>
+                        <button type="button" class="btn btn-secondary" id="save-invoice-btn" title="Save Invoice">💾 Save</button>
+                        <button type="button" class="btn btn-primary glowing-btn" id="print-invoice-btn" title="Print/PDF Invoice">🖨️ Print / PDF</button>
+                        <button type="button" class="btn btn-secondary" id="settings-toggle-btn" title="Open Settings" style="padding: 8px 12px;">⚙️</button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Invoice Preview Canvas (A4 Styled container) -->
+            <div class="invoice-container">
+                <div class="invoice-paper" id="invoice-paper" data-theme="classic">
+                    
+                    <!-- INVOICE HEADER -->
+                    <div class="inv-header">
+                        <div class="company-info">
+                            <h2 id="preview-comp-name">SRR ORTHO PLUS</h2>
+                            <p id="preview-comp-address">217, SIDDARTH NAGAR, HYDERABAD - 500038</p>
+                            <p>Phone: <span id="preview-comp-contact">9396857455</span> | Email: srrorthoplus999@gmail.com</p>
+                            <p style="margin-top: 2px;">Website: srrorthoplus.com</p>
+                        </div>
+                        
+                        <div class="invoice-meta">
+                            <table class="meta-table">
+                                <tr>
+                                    <td>Bill No:</td>
+                                    <td><strong class="editable-text" id="preview-inv-number" contenteditable="true">SRR-2026-0001</strong></td>
+                                </tr>
+                                <tr>
+                                    <td>DC No:</td>
+                                    <td><span class="editable-text" id="preview-dc-number" contenteditable="true">-</span></td>
+                                </tr>
+                                <tr>
+                                    <td>Date:</td>
+                                    <td><span class="editable-text" id="preview-inv-date" contenteditable="true">15-Jun-2026</span></td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="divider"></div>
+
+                    <!-- BILL TO / SHIP TO SECTION -->
+                    <div class="inv-bill-details">
+                        <div class="bill-to" style="position: relative;">
+                            <h3>Bill To:</h3>
+                            <p class="editable-text client-name" id="preview-client-name" contenteditable="true">Hospital / Customer Name</p>
+                            <div class="recommendation-list" id="paper-cust-rec-list" style="width: 100%; left: 0;"></div>
+                            <p class="editable-text" id="preview-client-address" contenteditable="true">Clinical Department, Room 302, Fortis Hospital, New Delhi</p>
+                            <p style="margin-top: 4px;">Mobile: <span class="editable-text" id="preview-client-mobile" contenteditable="true">+91 98765 00000</span></p>
+                            <p>Email: <span class="editable-text" id="preview-client-email" contenteditable="true">customer@email.com</span></p>
+                        </div>
+
+                    </div>
+
+                    <!-- INVOICE ITEMS TABLE -->
+                    <div class="table-wrapper">
+                        <table class="invoice-table" id="invoice-items-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 4%; text-align: center;">#</th>
+                                    <th style="width: 32%; min-width: 180px;">Item Description</th>
+                                    <th style="width: 22%; min-width: 110px;">Size</th>
+                                    <th style="width: 8%; min-width: 45px; text-align: center;">Qty</th>
+                                    <th style="width: 16%; min-width: 90px; text-align: right;">Rate (₹)</th>
+                                    <th style="width: 18%; min-width: 100px; text-align: right;">Amount (₹)</th>
+                                    <th class="actions-col" style="width: 4%;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="invoice-tbody">
+                                <!-- Dynamic Rows Inserted Here -->
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Add Row Button (Hidden during print) -->
+                    <div class="add-row-container actions-col">
+                        <button type="button" class="btn-add-row" id="add-row-btn">+ Add Line Item</button>
+                    </div>
+
+                    <!-- CALCULATION & TOTALS SECTION -->
+                    <div class="inv-summary">
+                        <div class="summary-left">
+                            <div class="bank-details-block">
+                                <h4>Bank Account Details:</h4>
+                                <p id="preview-comp-bank">HDFC BANK, A/C: 5010023456789, IFSC: HDFC0001234, Hyderabad Branch</p>
+                            </div>
+                            
+                            <!-- UPI Payment QR Code Block -->
+                            <div class="upi-payment-block" id="upi-block" style="display: none;">
+                                <div class="upi-info">
+                                    <h4>Scan to Pay (UPI):</h4>
+                                    <p class="upi-id-text" id="upi-display-id">upi-id@bank</p>
+                                    <div class="payment-logos">
+                                        <div class="pay-logo-wrapper" title="PhonePe">
+                                            <img src="https://upload.wikimedia.org/wikipedia/commons/7/71/PhonePe_Logo.svg" class="pay-logo" alt="PhonePe">
+                                        </div>
+                                        <div class="pay-logo-wrapper" title="Google Pay">
+                                            <img src="https://upload.wikimedia.org/wikipedia/commons/f/f2/Google_Pay_Logo.svg" class="pay-logo" alt="Google Pay">
+                                        </div>
+                                        <div class="pay-logo-wrapper" title="Paytm">
+                                            <img src="https://upload.wikimedia.org/wikipedia/commons/2/24/Paytm_Logo_%28standalone%29.svg" class="pay-logo" alt="Paytm">
+                                        </div>
+                                        <div class="pay-logo-wrapper" title="UPI">
+                                            <img src="https://upload.wikimedia.org/wikipedia/commons/e/e1/UPI-Logo-vector.svg" class="pay-logo" alt="UPI">
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="qr-code-placeholder" id="upi-qr-container">
+                                    <div class="qr-loading">Generating QR...</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="summary-right">
+                            <table class="totals-table">
+                                <tr>
+                                    <td>Subtotal Value:</td>
+                                    <td id="calc-subtotal">₹0.00</td>
+                                </tr>
+                                <tr class="discount-row">
+                                    <td>Flat Discount (₹):</td>
+                                    <td>
+                                        <input type="number" id="discount-flat-input" class="discount-input" min="0" value="0" step="any">
+                                    </td>
+                                </tr>
+                                <tr class="round-row">
+                                    <td>Round Off:</td>
+                                    <td id="calc-roundoff">₹0.00</td>
+                                </tr>
+                                <tr class="grand-total-row">
+                                    <td>Grand Total:</td>
+                                    <td id="calc-grandtotal">₹0.00</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Total In Words -->
+                    <div class="amount-words-block">
+                        <span>Amount in Words:</span>
+                        <strong id="amount-in-words">Zero Rupees Only</strong>
+                    </div>
+
+                    <div class="divider"></div>
+
+                    <!-- TERMS & SIGNATURE -->
+                    <div class="inv-footer">
+                        <div class="terms">
+                            <h4>Terms & Conditions:</h4>
+                            <ol>
+                                <li>Goods once sold will not be taken back.</li>
+                                <li>Payment should be done immediately upon goods using.</li>
+                                <li>All disputes are subject to local jurisdiction only.</li>
+                            </ol>
+                        </div>
+                        <div class="signature-section">
+                             <p>For <strong><span id="preview-signature-comp">SRR ORTHO PLUS</span></strong></p>
+                             <div class="sig-space" id="preview-signature-name" contenteditable="true">A.SATYANARAYANA</div>
+                            <p class="sig-title">Authorized Signatory</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Bottom Save Button -->
+                <div class="bottom-actions actions-col" style="margin-top: 10px; margin-bottom: 30px;">
+                    <button type="button" class="btn btn-primary" id="bottom-save-invoice-btn" title="Save Invoice" style="padding: 10px 24px; font-size: 13.5px; box-shadow: var(--shadow-glow);">
+                        💾 Save Invoice
+                    </button>
+                </div>
+            </div>
+
+            <!-- Invoices Dashboard Page -->
+            <div class="dashboard-container" id="invoices-dashboard-container" style="display: none; padding: 40px; flex-grow: 1; overflow-y: auto;">
+                <div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px;">
+                    <!-- Dashboard Header -->
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 16px;">
+                        <div style="display: flex; align-items: center; gap: 16px;">
+                            <button type="button" class="btn btn-secondary" id="back-to-editor-btn" style="padding: 8px 16px;">← Back to Editor</button>
+                            <h1 id="dashboard-title" style="font-size: 24px; font-weight: 800; color: var(--text-main); margin: 0;">Saved Invoices & Payments</h1>
+                        </div>
+                        <div style="display: flex; gap: 12px; align-items: center;">
+                            <input type="text" id="dashboard-inv-search" placeholder="Search invoice number or customer name..." style="padding: 10px 16px; font-size: 13px; width: 320px; border-radius: 8px; background: rgba(0, 0, 0, 0.2); border: 1px solid var(--border-color); color: var(--text-main); outline: none; transition: var(--transition-fast);" autocomplete="off">
+                            <button type="button" class="btn btn-primary" id="download-report-btn" style="display: none; padding: 10px 16px; font-size: 13px; border-radius: 8px; height: 38px; box-shadow: var(--shadow-glow);">📥 Export Excel</button>
+                        </div>
+                    </div>
+
+
+
+                    <!-- Invoices Table Container -->
+                    <div id="dashboard-invoices-container" style="width: 100%;">
+                        <div class="card" style="padding: 0; overflow: hidden; border-radius: var(--radius-main); background: var(--bg-card); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);">
+                            <table class="invoice-table" style="font-size: 13px; border-collapse: collapse; width: 100%; border: none;">
+                                <thead>
+                                    <tr style="background: rgba(255, 255, 255, 0.03); border-bottom: 1px solid var(--border-color);">
+                                        <th style="padding: 14px 16px; text-align: left; width: 15%; color: var(--text-muted); font-size: 10px; font-weight: 800; border: none;">INVOICE # (DC NO)</th>
+                                        <th style="padding: 14px 16px; text-align: left; width: 12%; color: var(--text-muted); font-size: 10px; font-weight: 800; border: none;">DATE</th>
+                                        <th style="padding: 14px 16px; text-align: left; width: 25%; color: var(--text-muted); font-size: 10px; font-weight: 800; border: none;">CUSTOMER NAME</th>
+                                        <th style="padding: 14px 16px; text-align: right; width: 12%; color: var(--text-muted); font-size: 10px; font-weight: 800; border: none;">GRAND TOTAL</th>
+                                        <th style="padding: 14px 16px; text-align: center; width: 18%; color: var(--text-muted); font-size: 10px; font-weight: 800; border: none;">PAYMENT RECEIVED (₹)</th>
+                                        <th style="padding: 14px 16px; text-align: right; width: 12%; color: var(--text-muted); font-size: 10px; font-weight: 800; border: none;">BALANCE DUE</th>
+                                        <th style="padding: 14px 16px; text-align: center; width: 16%; color: var(--text-muted); font-size: 10px; font-weight: 800; border: none;">ACTIONS</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dashboard-invoices-tbody">
+                                    <!-- Dynamic list of invoices will go here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Reports Table Container -->
+                    <div id="dashboard-reports-container" style="display: none; width: 100%;">
+                        <div class="card" style="padding: 0; overflow: hidden; border-radius: var(--radius-main); background: var(--bg-card); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);">
+                            <table class="invoice-table" style="font-size: 13px; border-collapse: collapse; width: 100%; border: none;">
+                                <thead>
+                                    <tr style="background: rgba(255, 255, 255, 0.03); border-bottom: 1px solid var(--border-color);">
+                                        <th style="padding: 14px 16px; text-align: left; width: 55%; color: var(--text-muted); font-size: 10px; font-weight: 800; border: none;">ITEM NAME</th>
+                                        <th style="padding: 14px 16px; text-align: left; width: 25%; color: var(--text-muted); font-size: 10px; font-weight: 800; border: none;">SIZE</th>
+                                        <th style="padding: 14px 16px; text-align: center; width: 20%; color: var(--text-muted); font-size: 10px; font-weight: 800; border: none;">TOTAL QTY</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dashboard-reports-tbody">
+                                    <!-- Dynamic list of report items will go here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Add Customer Modal -->
+    <div class="modal-backdrop" id="add-customer-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2>👤 Add New Customer</h2>
+                <button type="button" class="close-modal-btn" id="close-cust-modal-btn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="modal-cust-name" style="font-size:11px; font-weight:600; color:var(--text-muted); margin-bottom:4px;">Full Name <span style="color:var(--danger)">*</span></label>
+                    <input type="text" id="modal-cust-name" placeholder="e.g. Dr. Rajesh Sharma" style="padding:8px; font-size:12px;" autocomplete="off">
+                </div>
+                <div class="form-group" style="margin-top: 12px;">
+                    <label for="modal-cust-mobile" style="font-size:11px; font-weight:600; color:var(--text-muted); margin-bottom:4px;">Mobile / Phone</label>
+                    <input type="text" id="modal-cust-mobile" placeholder="e.g. +91 98765 00000" style="padding:8px; font-size:12px;" autocomplete="off">
+                </div>
+                <div class="form-group" style="margin-top: 12px;">
+                    <label for="modal-cust-email" style="font-size:11px; font-weight:600; color:var(--text-muted); margin-bottom:4px;">Email Address</label>
+                    <input type="email" id="modal-cust-email" placeholder="e.g. client@hospital.com" style="padding:8px; font-size:12px;" autocomplete="off">
+                </div>
+                <div class="form-group" style="margin-top: 12px;">
+                    <label for="modal-cust-address" style="font-size:11px; font-weight:600; color:var(--text-muted); margin-bottom:4px;">Address Details</label>
+                    <textarea id="modal-cust-address" rows="3" placeholder="e.g. Orthopedics Dept, Fortis Hospital, Vasant Kunj, New Delhi" style="padding:8px; font-size:12px; font-family:inherit; resize:none;" autocomplete="off"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="cancel-cust-modal-btn">Cancel</button>
+                <button type="button" class="btn btn-primary" id="save-cust-modal-btn">💾 Save Customer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- View Customers Modal -->
+    <div class="modal-backdrop" id="view-customers-modal">
+        <div class="modal-card" style="max-width: 600px;">
+            <div class="modal-header">
+                <h2>👤 Saved Customers Directory</h2>
+                <div style="display: flex; gap: 10px; align-items: center; flex-grow: 1; justify-content: flex-end; margin-right: 15px;">
+                    <input type="text" id="modal-cust-search" placeholder="Search customers..." style="padding: 6px 12px; font-size: 11.5px; width: 180px; border-radius: 6px; background: rgba(0,0,0,0.1); border: 1px solid var(--border-color); color: inherit; outline: none;" autocomplete="off">
+                </div>
+                <button type="button" class="close-modal-btn" id="close-view-cust-modal-btn">&times;</button>
+            </div>
+            <div class="modal-body" style="max-height: 400px; overflow-y: auto; padding-right: 4px; display: block;">
+                <div class="modal-customers-list" id="modal-customers-list">
+                    <!-- Dynamic customer list will be rendered here -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="close-view-cust-modal-btn2">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Customer Ledger Modal -->
+    <div class="modal-backdrop" id="ledger-modal">
+        <div class="modal-card" style="max-width: 700px; width: 90%;">
+            <div class="modal-header">
+                <h2>📄 Customer Ledger</h2>
+                <button type="button" class="close-modal-btn" id="close-ledger-modal-btn">&times;</button>
+            </div>
+            <div class="modal-body" style="gap: 16px; display: flex; flex-direction: column;">
+                <h3 id="ledger-customer-name" style="font-size: 15px; font-weight: 700; margin-bottom: 8px; color: var(--text-main);">Customer Name</h3>
+                
+                <!-- Date Filters -->
+                <div style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; background: rgba(0,0,0,0.02); padding: 12px; border-radius: 8px; border: 1px solid var(--border-color);">
+                    <div class="form-group" style="flex: 1; min-width: 130px;">
+                        <label for="ledger-start-date">Start Date</label>
+                        <input type="date" id="ledger-start-date" style="padding: 6px 10px; border-radius: 6px;">
+                    </div>
+                    <div class="form-group" style="flex: 1; min-width: 130px;">
+                        <label for="ledger-end-date">End Date</label>
+                        <input type="date" id="ledger-end-date" style="padding: 6px 10px; border-radius: 6px;">
+                    </div>
+                    <button type="button" class="btn btn-primary" id="btn-generate-ledger" style="padding: 8px 16px; height: 35px; border-radius: 6px; font-size: 12px;">Generate</button>
+                </div>
+
+                <!-- Ledger Table Wrapper -->
+                <div id="ledger-table-wrapper" style="max-height: 250px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: var(--radius-main); margin-top: 8px;">
+                    <table class="invoice-table" id="ledger-table" style="font-size: 12px; border-collapse: collapse; width: 100%; border: none;">
+                        <thead>
+                            <tr style="background: rgba(255, 255, 255, 0.03); border-bottom: 1px solid var(--border-color);">
+                                <th style="padding: 10px 12px; text-align: left; width: 15%; color: var(--text-muted); font-size: 9px; font-weight: 800; border: none;">DATE</th>
+                                <th style="padding: 10px 12px; text-align: left; width: 45%; color: var(--text-muted); font-size: 9px; font-weight: 800; border: none;">PARTICULARS</th>
+                                <th style="padding: 10px 12px; text-align: right; width: 12%; color: var(--text-muted); font-size: 9px; font-weight: 800; border: none;">DEBIT (₹)</th>
+                                <th style="padding: 10px 12px; text-align: right; width: 12%; color: var(--text-muted); font-size: 9px; font-weight: 800; border: none;">CREDIT (₹)</th>
+                                <th style="padding: 10px 12px; text-align: right; width: 16%; color: var(--text-muted); font-size: 9px; font-weight: 800; border: none;">BALANCE (₹)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ledger-tbody">
+                            <!-- Ledger rows will be rendered here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="btn-print-ledger">🖨️ Print Ledger</button>
+                <button type="button" class="btn btn-primary" id="btn-export-ledger-excel">📥 Export Excel</button>
+                <button type="button" class="btn btn-secondary" id="close-ledger-modal-btn2">Close</button>
+            </div>
+        </div>
+    </div>
+
+
+
+    <!-- SheetJS CDN for reading excel/csv -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script type="module" src="app.js"></script>
+</body>
+</html>
